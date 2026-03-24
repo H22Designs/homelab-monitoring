@@ -1,0 +1,228 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "network-detail",
+    "title": "Network Detail",
+    "description": "Detailed view of network infrastructure (Cisco switch, etc.)",
+    "tags": ["network", "detail"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 0,
+    "refresh": "30s",
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "templating": {
+      "list": [
+        {
+          "name": "hostname",
+          "type": "query",
+          "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+          "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"h22bucket\", tag: \"host\")",
+          "refresh": 2,
+          "current": { "text": "All", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        },
+        {
+          "name": "interface",
+          "type": "query",
+          "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+          "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"cisco_interfaces\" or r._measurement == \"cisco_interfaces_hc\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> keep(columns: [\"ifName\", \"ifDescr\"])\n  |> distinct(column: \"ifName\")\n  |> sort(columns: [\"ifName\"])",
+          "refresh": 2,
+          "current": { "text": "All Interfaces", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "Switch Uptime",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"cisco_system\" and r._field == \"uptime\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> last()\n  |> map(fn: (r) => ({ r with _value: float(v: r._value) / 86400.0, _field: \"Uptime (days)\" }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "days" }
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none",
+          "textMode": "auto"
+        }
+      },
+      {
+        "id": 2,
+        "title": "Interface Status",
+        "type": "table",
+        "gridPos": { "h": 8, "w": 12, "x": 6, "y": 0 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"cisco_interfaces\" and (r._field == \"ifOperStatus\" or r._field == \"ifAdminStatus\" or r._field == \"ifDescr\" or r._field == \"ifSpeed\"))\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.ifName =~ /${interface:regex}/)\n  |> last()\n  |> pivot(rowKey:[\"host\", \"ifName\"], columnKey:[\"_field\"], valueColumn:\"_value\")\n  |> map(fn: (r) => ({ \n      ifDescr: r.ifDescr, \n      ifSpeed: ifelse(exists(r.ifSpeed) and r.ifSpeed > 0, string(r.ifSpeed / 1000000) + \" Gbps\", \"-\"), \n      ifOperStatus: ifelse(r.ifOperStatus == 1, \"up\", \"down\"), \n      ifAdminStatus: ifelse(r.ifAdminStatus == 1, \"up\", \"down\") \n    }))"
+          }
+        ],
+        "transformations": [
+          { "id": "organize", "options": { "excludeByName": ["host"] } }
+        ],
+        "fieldConfig": {
+          "defaults": { "custom": {} },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "ifOperStatus" },
+              "properties": [
+                { "id": "custom.displayMode", "value": "color-text" },
+                { "id": "custom.align", "value": "center" },
+                { "id": "thresholds", "value": {
+                    "steps": [
+                      { "color": "green", "value": null, "valueType": "percentage" },
+                      { "color": "red", "value": 1, "valueType": "number" }
+                    ]
+                  } }
+              ]
+            },
+            {
+              "matcher": { "id": "byName", "options": "ifAdminStatus" },
+              "properties": [
+                { "id": "custom.displayMode", "value": "color-text" },
+                { "id": "custom.align", "value": "center" },
+                { "id": "thresholds", "value": {
+                    "steps": [
+                      { "color": "green", "value": null, "valueType": "percentage" },
+                      { "color": "red", "value": 1, "valueType": "number" }
+                    ]
+                  } }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "title": "Interface Traffic (RX/TX)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"cisco_interfaces_hc\" and (r._field == \"ifHCInOctets\" or r._field == \"ifHCOutOctets\"))\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.ifName =~ /${interface:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> derivative(unit: 1s, nonNegative: true)\n  |> map(fn: (r) => ({ r with _field: ifelse(r._field == \"ifHCInOctets\", \"${r.ifName} RX\", \"${r.ifName} TX\") }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "Bps" }
+        }
+      },
+      {
+        "id": 4,
+        "title": "PoE Power Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"cisco_pethMainPseTable\" and r._field == \"pethMainPsePower\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ r with _field: \"Total PoE Power (mW)\" }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "mW" }
+        }
+      },
+      {
+        "id": 5,
+        "title": "PoE Port Status",
+        "type": "table",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"cisco_pethPsePortTable\" and (r._field == \"pethPsePortIndex\" or r._field == \"pethPsePortDetectionStatus\" or r._field == \"pethPsePortPowerClassifications\"))\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> last()\n  |> pivot(rowKey:[\"host\", \"pethPsePortIndex\"], columnKey:[\"_field\"], valueColumn:\"_value\")\n  |> map(fn: (r) => ({ \n      Port: string(r.pethPsePortIndex), \n      Detection: ifelse(r.pethPsePortDetectionStatus == 1, \"Searching\", ifelse(r.pethPsePortDetectionStatus == 2, \"Delivering\", ifelse(r.pethPsePortDetectionStatus == 3, \"Fault\", \"Other\"))), \n      PowerClass: r.pethPsePortPowerClassifications \n    }))"
+          }
+        ],
+        "transformations": [
+          { "id": "organize", "options": { "excludeByName": ["host"] } }
+        ],
+        "fieldConfig": {
+          "defaults": { "custom": {} }
+        }
+      },
+      {
+        "id": 6,
+        "title": "VLAN Port Memberships",
+        "type": "table",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"cisco_vlan_ports\" and (r._field == \"vlanTrunkPortIfIndex\" or r._field == \"vlanTrunkPortNativeVlan\" or r._field == \"vlanTrunkPortEncapsulationType\"))\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> last()\n  |> pivot(rowKey:[\"host\", \"vlanTrunkPortIfIndex\"], columnKey:[\"_field\"], valueColumn:\"_value\")\n  |> map(fn: (r) => ({ \n      Port: string(r.vlanTrunkPortIfIndex), \n      NativeVLAN: r.vlanTrunkPortNativeVlan, \n      Encapsulation: ifelse(r.vlanTrunkPortEncapsulationType == 1, \"ISL\", ifelse(r.vlanTrunkPortEncapsulationType == 2, \"802.1Q\", \"Negotiate\"))) \n    }))"
+          }
+        ],
+        "transformations": [
+          { "id": "organize", "options": { "excludeByName": ["host"] } }
+        ],
+        "fieldConfig": {
+          "defaults": { "custom": {} }
+        }
+      },
+      {
+        "id": 7,
+        "title": "MAC Address Count",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 0, "y": 24 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"cisco_macs\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> group()\n  |> count()"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "short" }
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none"
+        }
+      },
+      {
+        "id": 8,
+        "title": "Interface Errors (in/out)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"cisco_etherlike_errors\" and (r._field == \"dot3StatsInErrors\" or r._field == \"dot3StatsOutErrors\"))\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.dot3StatsIndex =~ /${interface:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> derivative(unit: 1s, nonNegative: true)\n  |> map(fn: (r) => ({ r with _field: ifelse(r._field == \"dot3StatsInErrors\", \"${r.dot3StatsIndex} In Errors\", \"${r.dot3StatsIndex} Out Errors\") }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "eps" }
+        }
+      }
+    ]
+  },
+  "overwrite": true,
+  "inputs": [
+    {
+      "name": "DS_INFLUXDB",
+      "type": "datasource",
+      "pluginId": "influxdb",
+      "pluginName": "InfluxDB"
+    }
+  ]
+}

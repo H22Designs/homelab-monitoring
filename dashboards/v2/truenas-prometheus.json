@@ -1,0 +1,462 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "truenas-detail",
+    "title": "TrueNAS Detail",
+    "description": "TrueNAS host monitoring with ZFS pool health alerts",
+    "tags": ["truenas", "zfs", "prometheus"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 1,
+    "refresh": "30s",
+    "time": { "from": "now-1h", "to": "now" },
+    "templating": {
+      "list": [
+        {
+          "name": "pool",
+          "type": "query",
+          "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+          "query": "label_values(node_zfs_zpool_state{instance=\"truenas\",state=\"online\"}, zpool)",
+          "refresh": 2,
+          "current": { "text": "All", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "ZFS Pool Health Alert",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 24, "x": 0, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "count(node_zfs_zpool_state{instance=\"truenas\",state!=\"online\"} == 1) or vector(0)",
+            "legendFormat": "Non-Online Pools"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "short",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "color": "green", "value": null },
+                { "color": "red", "value": 1 }
+              ]
+            },
+            "mappings": [
+              { "type": "value", "options": { "0": { "text": "ALL POOLS HEALTHY", "color": "green" } } }
+            ]
+          },
+          "overrides": []
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none",
+          "textMode": "auto",
+          "reduceOptions": { "calcs": ["lastNotNull"] }
+        }
+      },
+      {
+        "id": 2,
+        "title": "Pool States",
+        "type": "table",
+        "gridPos": { "h": 6, "w": 12, "x": 0, "y": 4 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "node_zfs_zpool_state{instance=\"truenas\"} == 1",
+            "format": "table",
+            "instant": true
+          }
+        ],
+        "transformations": [
+          {
+            "id": "organize",
+            "options": {
+              "excludeByName": { "__name__": true, "job": true, "type": true, "instance": true },
+              "indexByName": {},
+              "renameByName": { "zpool": "Pool", "state": "State", "Value": "Active" }
+            }
+          },
+          { "id": "filterFieldsByName", "options": {} }
+        ],
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "State" },
+              "properties": [
+                {
+                  "id": "custom.cellOptions",
+                  "value": {
+                    "type": "color-background",
+                    "mode": "basic"
+                  }
+                },
+                {
+                  "id": "mappings",
+                  "value": [
+                    { "type": "value", "options": { "online": { "color": "green", "text": "ONLINE" }, "degraded": { "color": "orange", "text": "DEGRADED" }, "faulted": { "color": "red", "text": "FAULTED" }, "offline": { "color": "dark-red", "text": "OFFLINE" } } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "title": "ARC Size",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 12, "y": 4 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "node_zfs_arc_size{instance=\"truenas\"}",
+            "legendFormat": "ARC Size"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "bytes", "thresholds": { "steps": [{ "color": "blue", "value": null }] } }
+        },
+        "options": { "colorMode": "value", "graphMode": "area", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 4,
+        "title": "ARC Hit Ratio",
+        "type": "gauge",
+        "gridPos": { "h": 4, "w": 6, "x": 18, "y": 4 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "node_zfs_arc_hits{instance=\"truenas\"} / (node_zfs_arc_hits{instance=\"truenas\"} + node_zfs_arc_misses{instance=\"truenas\"}) * 100",
+            "legendFormat": "Hit Ratio"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                { "color": "red", "value": null },
+                { "color": "orange", "value": 80 },
+                { "color": "green", "value": 95 }
+              ]
+            }
+          }
+        },
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 5,
+        "title": "CPU Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 8, "x": 0, "y": 10 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "100 - (avg(rate(node_cpu_seconds_total{instance=\"truenas\",mode=\"idle\"}[5m])) * 100)",
+            "legendFormat": "CPU Usage %"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100, "color": { "mode": "palette-classic" } }
+        }
+      },
+      {
+        "id": 6,
+        "title": "Memory Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 8, "x": 8, "y": 10 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "(1 - (node_memory_MemAvailable_bytes{instance=\"truenas\"} / node_memory_MemTotal_bytes{instance=\"truenas\"})) * 100",
+            "legendFormat": "Memory Used %"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100, "color": { "mode": "palette-classic" } }
+        }
+      },
+      {
+        "id": 7,
+        "title": "Network I/O",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 8, "x": 16, "y": 10 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "rate(node_network_receive_bytes_total{instance=\"truenas\",device!~\"lo|veth.*|br.*|docker.*\"}[5m])",
+            "legendFormat": "RX {{device}}"
+          },
+          {
+            "refId": "B",
+            "expr": "rate(node_network_transmit_bytes_total{instance=\"truenas\",device!~\"lo|veth.*|br.*|docker.*\"}[5m])",
+            "legendFormat": "TX {{device}}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "Bps", "color": { "mode": "palette-classic" } }
+        }
+      },
+      {
+        "id": 8,
+        "title": "ARC Size Over Time",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 18 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "node_zfs_arc_size{instance=\"truenas\"}",
+            "legendFormat": "ARC Size"
+          },
+          {
+            "refId": "B",
+            "expr": "node_zfs_arc_c{instance=\"truenas\"}",
+            "legendFormat": "ARC Target (c)"
+          },
+          {
+            "refId": "C",
+            "expr": "node_zfs_arc_c_max{instance=\"truenas\"}",
+            "legendFormat": "ARC Max"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "bytes", "color": { "mode": "palette-classic" } }
+        }
+      },
+      {
+        "id": 9,
+        "title": "ARC Hit/Miss Rate",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 18 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "rate(node_zfs_arc_hits{instance=\"truenas\"}[5m])",
+            "legendFormat": "Hits/s"
+          },
+          {
+            "refId": "B",
+            "expr": "rate(node_zfs_arc_misses{instance=\"truenas\"}[5m])",
+            "legendFormat": "Misses/s"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } }
+        }
+      },
+      {
+        "id": 10,
+        "title": "ZFS ARC Breakdown",
+        "type": "bargauge",
+        "gridPos": { "h": 6, "w": 12, "x": 0, "y": 26 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "node_zfs_arc_mfu_size{instance=\"truenas\"}",
+            "legendFormat": "MFU Size"
+          },
+          {
+            "refId": "B",
+            "expr": "node_zfs_arc_mru_size{instance=\"truenas\"}",
+            "legendFormat": "MRU Size"
+          },
+          {
+            "refId": "C",
+            "expr": "node_zfs_arc_anon_size{instance=\"truenas\"}",
+            "legendFormat": "Anon Size"
+          },
+          {
+            "refId": "D",
+            "expr": "node_zfs_arc_hdr_size{instance=\"truenas\"}",
+            "legendFormat": "Header Size"
+          },
+          {
+            "refId": "E",
+            "expr": "node_zfs_arc_dbuf_size{instance=\"truenas\"}",
+            "legendFormat": "DBUF Size"
+          },
+          {
+            "refId": "F",
+            "expr": "node_zfs_arc_dnode_size{instance=\"truenas\"}",
+            "legendFormat": "DNode Size"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "bytes", "color": { "mode": "palette-classic" } }
+        },
+        "options": {
+          "reduceOptions": { "calcs": ["lastNotNull"] },
+          "orientation": "horizontal",
+          "displayMode": "gradient"
+        }
+      },
+      {
+        "id": 11,
+        "title": "ZFS Dataset I/O (Top 10 by Read)",
+        "type": "table",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 26 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "topk(10, rate(node_zfs_zpool_dataset_nread{instance=\"truenas\"}[5m]))",
+            "format": "table",
+            "instant": true
+          }
+        ],
+        "transformations": [
+          {
+            "id": "organize",
+            "options": {
+              "excludeByName": { "__name__": true, "job": true, "type": true, "instance": true },
+              "renameByName": { "dataset": "Dataset", "zpool": "Pool", "Value": "Read Rate (B/s)" }
+            }
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "Bps" },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "Dataset" },
+              "properties": [{ "id": "custom.width", "value": 300 }]
+            }
+          ]
+        }
+      },
+      {
+        "id": 12,
+        "title": "Filesystem Usage (ZFS Mounts)",
+        "type": "table",
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 34 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "node_filesystem_size_bytes{instance=\"truenas\",fstype=\"zfs\"} - node_filesystem_avail_bytes{instance=\"truenas\",fstype=\"zfs\"}",
+            "format": "table",
+            "instant": true,
+            "legendFormat": "Used"
+          },
+          {
+            "refId": "B",
+            "expr": "node_filesystem_avail_bytes{instance=\"truenas\",fstype=\"zfs\"}",
+            "format": "table",
+            "instant": true,
+            "legendFormat": "Available"
+          }
+        ],
+        "transformations": [
+          {
+            "id": "organize",
+            "options": {
+              "excludeByName": { "__name__": true, "job": true, "type": true, "device": true, "fstype": true, "instance": true },
+              "renameByName": { "mountpoint": "Mount Point", "Value #A": "Used (bytes)", "Value #B": "Available (bytes)" }
+            }
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "bytes" },
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "Mount Point" },
+              "properties": [{ "id": "custom.width", "value": 300 }]
+            }
+          ]
+        }
+      },
+      {
+        "id": 13,
+        "title": "Disk I/O",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 42 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "rate(node_disk_read_bytes_total{instance=\"truenas\",device!~\"loop.*\"}[5m])",
+            "legendFormat": "Read {{device}}"
+          },
+          {
+            "refId": "B",
+            "expr": "rate(node_disk_written_bytes_total{instance=\"truenas\",device!~\"loop.*\"}[5m])",
+            "legendFormat": "Write {{device}}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "Bps", "color": { "mode": "palette-classic" } }
+        }
+      },
+      {
+        "id": 14,
+        "title": "System Load",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 42 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "node_load1{instance=\"truenas\"}",
+            "legendFormat": "1m"
+          },
+          {
+            "refId": "B",
+            "expr": "node_load5{instance=\"truenas\"}",
+            "legendFormat": "5m"
+          },
+          {
+            "refId": "C",
+            "expr": "node_load15{instance=\"truenas\"}",
+            "legendFormat": "15m"
+          },
+          {
+            "refId": "D",
+            "expr": "count(node_cpu_seconds_total{instance=\"truenas\",mode=\"idle\"})",
+            "legendFormat": "CPU Cores"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "color": { "mode": "palette-classic" } }
+        }
+      },
+      {
+        "id": 15,
+        "title": "Uptime",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 0, "y": 50 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "time() - node_boot_time_seconds{instance=\"truenas\"}",
+            "legendFormat": "Uptime"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "s", "thresholds": { "steps": [{ "color": "green", "value": null }] } }
+        },
+        "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      }
+    ]
+  },
+  "overwrite": true
+}

@@ -1,0 +1,13 @@
+[Unit]
+Description=Cisco SNMP Prometheus Exporter
+After=network.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/python3 /root/homelab-monitoring/exporters/cisco-snmp-exporter.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

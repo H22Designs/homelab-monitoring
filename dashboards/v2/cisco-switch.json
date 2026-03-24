@@ -1,0 +1,163 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "cisco-switch",
+    "title": "Cisco 2960L Switch",
+    "description": "SNMP-based monitoring for Cisco Catalyst 2960L switch",
+    "tags": ["cisco", "switch", "snmp", "network"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 1,
+    "refresh": "30s",
+    "time": { "from": "now-1h", "to": "now" },
+    "templating": {
+      "list": [
+        {
+          "name": "interface",
+          "type": "query",
+          "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+          "query": "label_values(ifInOctets{instance=\"10.0.0.2\"}, ifDescr)",
+          "refresh": 2,
+          "current": { "text": "All", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "Switch Uptime",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 8, "x": 0, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "sysUpTime{instance=\"10.0.0.2\"} / 100 / 86400", "legendFormat": "Uptime" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "days", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 2,
+        "title": "Interface Count (Up)",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 8, "x": 8, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "count(ifOperStatus{instance=\"10.0.0.2\"} == 1)", "legendFormat": "Up" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 3,
+        "title": "Total Traffic",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 8, "x": 16, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "sum(rate(ifInOctets{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m]))", "legendFormat": "IN" },
+          { "refId": "B", "expr": "sum(rate(ifOutOctets{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m]))", "legendFormat": "OUT" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "Bps", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "area", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 4,
+        "title": "Interface Traffic In (All Ports)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(ifInOctets{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m])", "legendFormat": "{{ifDescr}}" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "Bps", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 5,
+        "title": "Interface Traffic Out (All Ports)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(ifOutOctets{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m])", "legendFormat": "{{ifDescr}}" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "Bps", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 6,
+        "title": "Interface Errors In",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(ifInErrors{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m])", "legendFormat": "{{ifDescr}}" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 7,
+        "title": "Interface Errors Out",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(ifOutErrors{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m])", "legendFormat": "{{ifDescr}}" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 8,
+        "title": "Interface Drops In",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(ifInDiscards{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m])", "legendFormat": "{{ifDescr}}" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 9,
+        "title": "Interface Drops Out",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(ifOutDiscards{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m])", "legendFormat": "{{ifDescr}}" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 10,
+        "title": "Port Status",
+        "type": "table",
+        "gridPos": { "h": 10, "w": 24, "x": 0, "y": 28 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "STATUS", "expr": "ifOperStatus{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}", "format": "table", "instant": true },
+          { "refId": "SPEED", "expr": "ifSpeed{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}", "format": "table", "instant": true },
+          { "refId": "IN", "expr": "rate(ifInOctets{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m])", "format": "table", "instant": true },
+          { "refId": "OUT", "expr": "rate(ifOutOctets{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m])", "format": "table", "instant": true },
+          { "refId": "IN_ERR", "expr": "rate(ifInErrors{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m])", "format": "table", "instant": true },
+          { "refId": "OUT_ERR", "expr": "rate(ifOutErrors{instance=\"10.0.0.2\",ifDescr=~\"$interface\"}[5m])", "format": "table", "instant": true }
+        ],
+        "transformations": [
+          { "id": "merge", "options": {} },
+          { "id": "organize", "options": { "excludeByName": { "__name__": true, "job": true, "instance": true, "ifIndex": true }, "renameByName": { "ifDescr": "Interface", "Value #STATUS": "Status", "Value #SPEED": "Speed", "Value #IN": "RX B/s", "Value #OUT": "TX B/s", "Value #IN_ERR": "RX Errors", "Value #OUT_ERR": "TX Errors" } } }
+        ],
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": [
+            { "matcher": { "id": "byName", "options": "Status" }, "properties": [{ "id": "mappings", "value": [{ "type": "value", "options": { "1": { "text": "UP", "color": "green" }, "2": { "text": "DOWN", "color": "red" } } }] }, { "id": "custom.cellOptions", "value": { "type": "color-background" } }] },
+            { "matcher": { "id": "byName", "options": "Speed" }, "properties": [{ "id": "unit", "value": "bps" }] },
+            { "matcher": { "id": "byName", "options": "RX B/s" }, "properties": [{ "id": "unit", "value": "Bps" }] },
+            { "matcher": { "id": "byName", "options": "TX B/s" }, "properties": [{ "id": "unit", "value": "Bps" }] }
+          ]
+        }
+      }
+    ]
+  },
+  "overwrite": true
+}

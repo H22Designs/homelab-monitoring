@@ -1,0 +1,190 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "proxmox-detail",
+    "title": "Proxmox Nodes Detail",
+    "description": "Detailed view of Proxmox VE hosts and their VMs/LXCs",
+    "tags": ["proxmox", "detail"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 0,
+    "refresh": "30s",
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "templating": {
+      "list": [
+        {
+          "name": "hostname",
+          "type": "query",
+          "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+          "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"h22bucket\", tag: \"host\")",
+          "refresh": 2,
+          "current": { "text": "All", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        },
+        {
+          "name": "vm_id",
+          "type": "query",
+          "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+          "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"proxmox_vm\" or r._measurement == \"proxmox_lxc\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> keep(columns: [\"vmid\"])\n  |> distinct(column: \"vmid\")\n  |> sort(columns: [\"vmid\"])",
+          "refresh": 2,
+          "current": { "text": "All VMs/LXCs", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "Node CPU Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"cpu\" and r._field == \"usage_idle\" and r.cpu == \"cpu-total\")\n  |> filter(fn: (r) => r.host_type == \"proxmox\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ r with _value: 100.0 - r._value, _field: \"CPU Usage %\" }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100 }
+        }
+      },
+      {
+        "id": 2,
+        "title": "Node Memory Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"mem\" and r._field == \"used_percent\")\n  |> filter(fn: (r) => r.host_type == \"proxmox\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100 }
+        }
+      },
+      {
+        "id": 3,
+        "title": "Node Disk Usage (Root)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"disk\" and r._field == \"used_percent\" and r.path == \"/\")\n  |> filter(fn: (r) => r.host_type == \"proxmox\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100 }
+        }
+      },
+      {
+        "id": 4,
+        "title": "ZFS Pool Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"zfs\" and r._field == \"used\")\n  |> filter(fn: (r) => r.host_type == \"proxmox\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ r with _value: r._value / (1024*1024*1024), _field: \"Used (GB)\" }))"
+          },
+          {
+            "refId": "B",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"zfs\" and r._field == \"available\")\n  |> filter(fn: (r) => r.host_type == \"proxmox\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ r with _value: r._value / (1024*1024*1024), _field: \"Available (GB)\" }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "GB" }
+        }
+      },
+      {
+        "id": 5,
+        "title": "VM/LXC CPU Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement =~ /proxmox_vm.*cpu/ or r._measurement =~ /proxmox_lxc.*cpu/)\n  |> filter(fn: (r) => r.host_type == \"proxmox\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.vmid =~ /${vm_id:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ r with _field: \"VM${r.vmid} CPU %\" }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100 }
+        }
+      },
+      {
+        "id": 6,
+        "title": "VM/LXC Memory Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement =~ /proxmox_vm.*memory/ or r._measurement =~ /proxmox_lxc.*memory/)\n  |> filter(fn: (r) => r.host_type == \"proxmox\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.vmid =~ /${vm_id:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ r with _value: r._value / (1024*1024), _field: \"VM${r.vmid} Memory (MB)\" }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "MB" }
+        }
+      },
+      {
+        "id": 7,
+        "title": "Node Network I/O",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"net\" and (r._field == \"bytes_recv\" or r._field == \"bytes_sent\"))\n  |> filter(fn: (r) => r.host_type == \"proxmox\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> derivative(unit: 1s, nonNegative: true)\n  |> map(fn: (r) => ({ r with _field: ifelse(r._field == \"bytes_recv\", \"RX\", \"TX\") }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "Bps" }
+        }
+      },
+      {
+        "id": 8,
+        "title": "Running VMs/LXCs Count",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 12, "x": 0, "y": 32 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"proxmox_vm_status\" or r._measurement == \"proxmox_lxc_status\")\n  |> filter(fn: (r) => r.status == \"running\")\n  |> filter(fn: (r) => r.host_type == \"proxmox\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> last()\n  |> group()\n  |> count()"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "short" }
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none"
+        }
+      }
+    ]
+  },
+  "overwrite": true,
+  "inputs": [
+    {
+      "name": "DS_INFLUXDB",
+      "type": "datasource",
+      "pluginId": "influxdb",
+      "pluginName": "InfluxDB"
+    }
+  ]
+}

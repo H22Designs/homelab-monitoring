@@ -1,0 +1,304 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "zfs-deep-dive",
+    "title": "ZFS Deep Dive",
+    "description": "Detailed ZFS internals: ARC, L2ARC, ZIL, MFU/MRU, DMU, pool states",
+    "tags": ["zfs", "truenas", "deep-dive", "prometheus"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 1,
+    "refresh": "30s",
+    "time": { "from": "now-6h", "to": "now" },
+    "templating": {
+      "list": [
+        {
+          "name": "instance",
+          "type": "query",
+          "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+          "query": "label_values(node_zfs_arc_size, instance)",
+          "refresh": 2,
+          "current": { "text": "truenas", "value": "truenas" },
+          "includeAll": false
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "ARC Size Over Time",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "node_zfs_arc_size{instance=\"$instance\"}", "legendFormat": "ARC Size" },
+          { "refId": "B", "expr": "node_zfs_arc_c{instance=\"$instance\"}", "legendFormat": "Target (c)" },
+          { "refId": "C", "expr": "node_zfs_arc_c_max{instance=\"$instance\"}", "legendFormat": "Max (c_max)" },
+          { "refId": "D", "expr": "node_zfs_arc_c_min{instance=\"$instance\"}", "legendFormat": "Min (c_min)" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "bytes", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 2,
+        "title": "ARC Hit Ratio",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "node_zfs_arc_hits{instance=\"$instance\"} / (node_zfs_arc_hits{instance=\"$instance\"} + node_zfs_arc_misses{instance=\"$instance\"}) * 100", "legendFormat": "Overall Hit %" }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent", "min": 0, "max": 100,
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "orange", "value": 80 }, { "color": "green", "value": 95 }] },
+            "custom": { "thresholdsStyle": { "mode": "line" } }
+          }
+        }
+      },
+      {
+        "id": 3,
+        "title": "ARC Hits/Misses Rate",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(node_zfs_arc_hits{instance=\"$instance\"}[5m])", "legendFormat": "Hits/s" },
+          { "refId": "B", "expr": "rate(node_zfs_arc_misses{instance=\"$instance\"}[5m])", "legendFormat": "Misses/s" },
+          { "refId": "C", "expr": "rate(node_zfs_arc_iohits{instance=\"$instance\"}[5m])", "legendFormat": "IOHits/s" },
+          { "refId": "D", "expr": "rate(node_zfs_arc_demand_data_hits{instance=\"$instance\"}[5m])", "legendFormat": "Demand Data Hits/s" },
+          { "refId": "E", "expr": "rate(node_zfs_arc_demand_metadata_hits{instance=\"$instance\"}[5m])", "legendFormat": "Demand Meta Hits/s" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 4,
+        "title": "Demand vs Prefetch Hit Rates",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(node_zfs_arc_demand_data_hits{instance=\"$instance\"}[5m])", "legendFormat": "Demand Data Hits" },
+          { "refId": "B", "expr": "rate(node_zfs_arc_demand_metadata_hits{instance=\"$instance\"}[5m])", "legendFormat": "Demand Meta Hits" },
+          { "refId": "C", "expr": "rate(node_zfs_arc_prefetch_data_hits{instance=\"$instance\"}[5m])", "legendFormat": "Prefetch Data Hits" },
+          { "refId": "D", "expr": "rate(node_zfs_arc_prefetch_metadata_hits{instance=\"$instance\"}[5m])", "legendFormat": "Prefetch Meta Hits" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 5,
+        "title": "MFU vs MRU Size",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "node_zfs_arc_mfu_size{instance=\"$instance\"}", "legendFormat": "MFU Size" },
+          { "refId": "B", "expr": "node_zfs_arc_mru_size{instance=\"$instance\"}", "legendFormat": "MRU Size" },
+          { "refId": "C", "expr": "node_zfs_arc_mfu_ghost_size{instance=\"$instance\"}", "legendFormat": "MFU Ghost" },
+          { "refId": "D", "expr": "node_zfs_arc_mru_ghost_size{instance=\"$instance\"}", "legendFormat": "MRU Ghost" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "bytes", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 6,
+        "title": "MFU/MRU Hit Rates",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(node_zfs_arc_mfu_hits{instance=\"$instance\"}[5m])", "legendFormat": "MFU Hits/s" },
+          { "refId": "B", "expr": "rate(node_zfs_arc_mru_hits{instance=\"$instance\"}[5m])", "legendFormat": "MRU Hits/s" },
+          { "refId": "C", "expr": "rate(node_zfs_arc_mfu_ghost_hits{instance=\"$instance\"}[5m])", "legendFormat": "MFU Ghost Hits/s" },
+          { "refId": "D", "expr": "rate(node_zfs_arc_mru_ghost_hits{instance=\"$instance\"}[5m])", "legendFormat": "MRU Ghost Hits/s" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 7,
+        "title": "L2ARC Size & Hit Rate",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "node_zfs_arc_l2_size{instance=\"$instance\"}", "legendFormat": "L2ARC Size" },
+          { "refId": "B", "expr": "rate(node_zfs_arc_l2_hits{instance=\"$instance\"}[5m])", "legendFormat": "L2ARC Hits/s" },
+          { "refId": "C", "expr": "rate(node_zfs_arc_l2_misses{instance=\"$instance\"}[5m])", "legendFormat": "L2ARC Misses/s" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "bytes", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 8,
+        "title": "L2ARC Stats",
+        "type": "bargauge",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "node_zfs_arc_l2_size{instance=\"$instance\"}", "legendFormat": "L2ARC Size" },
+          { "refId": "B", "expr": "node_zfs_arc_l2_asize{instance=\"$instance\"}", "legendFormat": "L2ARC Alloc" },
+          { "refId": "C", "expr": "node_zfs_arc_l2_hdr_size{instance=\"$instance\"}", "legendFormat": "L2ARC Header" },
+          { "refId": "D", "expr": "node_zfs_arc_l2_read_bytes{instance=\"$instance\"}", "legendFormat": "L2ARC Read" },
+          { "refId": "E", "expr": "node_zfs_arc_l2_write_bytes{instance=\"$instance\"}", "legendFormat": "L2ARC Written" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "bytes", "color": { "mode": "palette-classic" } } },
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "orientation": "horizontal", "displayMode": "gradient" }
+      },
+      {
+        "id": 9,
+        "title": "ZIL Commit Stats",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(node_zfs_zil_zil_commit_count{instance=\"$instance\"}[5m])", "legendFormat": "Commits/s" },
+          { "refId": "B", "expr": "rate(node_zfs_zil_zil_commit_writer_count{instance=\"$instance\"}[5m])", "legendFormat": "Writer Commits/s" },
+          { "refId": "C", "expr": "rate(node_zfs_zil_zil_commit_stall_count{instance=\"$instance\"}[5m])", "legendFormat": "Stalls/s" },
+          { "refId": "D", "expr": "rate(node_zfs_zil_zil_commit_crash_count{instance=\"$instance\"}[5m])", "legendFormat": "Crashes/s" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 10,
+        "title": "ZIL ITX Stats",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 32 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(node_zfs_zil_zil_itx_count{instance=\"$instance\"}[5m])", "legendFormat": "ITX Count/s" },
+          { "refId": "B", "expr": "rate(node_zfs_zil_zil_itx_copied_count{instance=\"$instance\"}[5m])", "legendFormat": "ITX Copied/s" },
+          { "refId": "C", "expr": "rate(node_zfs_zil_zil_itx_indirect_count{instance=\"$instance\"}[5m])", "legendFormat": "ITX Indirect/s" },
+          { "refId": "D", "expr": "rate(node_zfs_zil_zil_itx_needcopy_count{instance=\"$instance\"}[5m])", "legendFormat": "ITX NeedCopy/s" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 11,
+        "title": "Pool State Table",
+        "type": "table",
+        "gridPos": { "h": 6, "w": 24, "x": 0, "y": 40 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "node_zfs_zpool_state{instance=\"$instance\"} == 1",
+            "format": "table",
+            "instant": true
+          }
+        ],
+        "transformations": [
+          {
+            "id": "organize",
+            "options": {
+              "excludeByName": { "__name__": true, "job": true, "type": true, "instance": true },
+              "renameByName": { "zpool": "Pool", "state": "State", "Value": "Active" }
+            }
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "State" },
+              "properties": [
+                { "id": "custom.cellOptions", "value": { "type": "color-background" } },
+                { "id": "mappings", "value": [{ "type": "value", "options": { "online": { "color": "green" }, "degraded": { "color": "orange" }, "faulted": { "color": "red" }, "offline": { "color": "dark-red" } } }] }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": 12,
+        "title": "Dataset Read Bytes (Top 10)",
+        "type": "table",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 46 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "topk(10, rate(node_zfs_zpool_dataset_nread{instance=\"$instance\"}[5m]))",
+            "format": "table",
+            "instant": true
+          }
+        ],
+        "transformations": [
+          { "id": "organize", "options": { "excludeByName": { "__name__": true, "job": true, "type": true, "instance": true }, "renameByName": { "dataset": "Dataset", "zpool": "Pool", "Value": "Read Rate (B/s)" } } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "Bps" } }
+      },
+      {
+        "id": 13,
+        "title": "Dataset Write Bytes (Top 10)",
+        "type": "table",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 46 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          {
+            "refId": "A",
+            "expr": "topk(10, rate(node_zfs_zpool_dataset_nwritten{instance=\"$instance\"}[5m]))",
+            "format": "table",
+            "instant": true
+          }
+        ],
+        "transformations": [
+          { "id": "organize", "options": { "excludeByName": { "__name__": true, "job": true, "type": true, "instance": true }, "renameByName": { "dataset": "Dataset", "zpool": "Pool", "Value": "Write Rate (B/s)" } } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "Bps" } }
+      },
+      {
+        "id": 14,
+        "title": "DMU TX Stats",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 54 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(node_zfs_dmu_tx_dmu_tx_assigned{instance=\"$instance\"}[5m])", "legendFormat": "Assigned/s" },
+          { "refId": "B", "expr": "rate(node_zfs_dmu_tx_dmu_tx_delay{instance=\"$instance\"}[5m])", "legendFormat": "Delayed/s" },
+          { "refId": "C", "expr": "rate(node_zfs_dmu_tx_dmu_tx_error{instance=\"$instance\"}[5m])", "legendFormat": "Errors/s" },
+          { "refId": "D", "expr": "rate(node_zfs_dmu_tx_dmu_tx_dirty_delay{instance=\"$instance\"}[5m])", "legendFormat": "Dirty Delay/s" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 15,
+        "title": "ARC Memory Breakdown",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 54 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "node_zfs_arc_data_size{instance=\"$instance\"}", "legendFormat": "Data" },
+          { "refId": "B", "expr": "node_zfs_arc_metadata_size{instance=\"$instance\"}", "legendFormat": "Metadata" },
+          { "refId": "C", "expr": "node_zfs_arc_compressed_size{instance=\"$instance\"}", "legendFormat": "Compressed" },
+          { "refId": "D", "expr": "node_zfs_arc_uncompressed_size{instance=\"$instance\"}", "legendFormat": "Uncompressed" },
+          { "refId": "E", "expr": "node_zfs_arc_overhead_size{instance=\"$instance\"}", "legendFormat": "Overhead" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "bytes", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 16,
+        "title": "ZFetch Stats",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 62 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(node_zfs_zfetch_hits{instance=\"$instance\"}[5m])", "legendFormat": "Hits/s" },
+          { "refId": "B", "expr": "rate(node_zfs_zfetch_misses{instance=\"$instance\"}[5m])", "legendFormat": "Misses/s" },
+          { "refId": "C", "expr": "rate(node_zfs_zfetch_stride{instance=\"$instance\"}[5m])", "legendFormat": "Stride/s" },
+          { "refId": "D", "expr": "rate(node_zfs_zfetch_future{instance=\"$instance\"}[5m])", "legendFormat": "Future/s" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 17,
+        "title": "VDev Mirror Stats",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 62 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "rate(node_zfs_vdev_mirror_preferred_found{instance=\"$instance\"}[5m])", "legendFormat": "Preferred Found/s" },
+          { "refId": "B", "expr": "rate(node_zfs_vdev_mirror_preferred_not_found{instance=\"$instance\"}[5m])", "legendFormat": "Preferred Not Found/s" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "color": { "mode": "palette-classic" } } }
+      }
+    ]
+  },
+  "overwrite": true
+}

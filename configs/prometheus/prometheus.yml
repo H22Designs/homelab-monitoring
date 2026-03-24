@@ -1,0 +1,158 @@
+# Sample config for Prometheus.
+
+global:
+  scrape_interval:     15s
+  evaluation_interval: 15s
+  external_labels:
+      monitor: 'h22media'
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+  - static_configs:
+    - targets: []
+
+rule_files:
+  # - "first_rules.yml"
+
+scrape_configs:
+  - job_name: 'prometheus'
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ['10.0.0.197:9090']
+        labels:
+          instance: 'docker'
+
+  - job_name: 'node'
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['10.0.0.197:9100']
+        labels:
+          instance: 'docker'
+          type: 'docker'
+      - targets: ['10.0.0.194:9100']
+        labels:
+          instance: 'casaos2'
+          type: 'docker'
+      - targets: ['10.0.0.134:9100']
+        labels:
+          instance: 'casaos'
+          type: 'linux'
+      - targets: ['10.0.0.204:9100']
+        labels:
+          instance: 'truenas'
+          type: 'truenas'
+      - targets: ['10.0.0.223:9100']
+        labels:
+          instance: 'pvehpe'
+          type: 'proxmox'
+      - targets: ['10.0.0.224:9100']
+        labels:
+          instance: 'pve224'
+          type: 'proxmox'
+
+  # Cisco Switch SNMP Exporter (custom)
+  - job_name: 'cisco-switch'
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['10.0.0.197:9996']
+        labels:
+          instance: 'cisco-switch'
+          device_type: 'switch'
+
+  # cAdvisor for Docker container metrics
+  - job_name: 'cadvisor'
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['10.0.0.197:8080']
+        labels:
+          instance: 'docker'
+          type: 'docker'
+      - targets: ['10.0.0.194:8080']
+        labels:
+          instance: 'casaos2'
+          type: 'docker'
+      - targets: ['10.0.0.134:8080']
+        labels:
+          instance: 'casaos'
+          type: 'linux'
+
+  # Docker daemon metrics
+  - job_name: 'docker'
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['10.0.0.197:9323']
+        labels:
+          instance: 'docker'
+          type: 'docker'
+      - targets: ['10.0.0.194:9323']
+        labels:
+          instance: 'casaos2'
+          type: 'docker'
+      - targets: ['10.0.0.134:9323']
+        labels:
+          instance: 'casaos'
+          type: 'linux'
+
+  # Blackbox exporter for service availability
+  - job_name: 'blackbox-http'
+    scrape_interval: 30s
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - 'http://10.0.0.197:3000'  # Grafana
+          - 'http://10.0.0.197:9090'  # Prometheus
+          - 'http://10.0.0.200'       # Pi-hole
+          - 'http://10.0.0.223:8006'  # Proxmox pvehpe
+          - 'http://10.0.0.224:8006'  # Proxmox pve224
+          - 'http://10.0.0.194:3001'  # Uptime Kuma
+          - 'http://10.0.0.134:2001'  # Uptime Kuma casaos
+          - 'http://10.0.0.194:3838'  # Open WebUI
+          - 'http://10.0.0.194:7878'  # Radarr
+          - 'http://10.0.0.194:9696'  # Prowlarr
+          - 'http://10.0.0.134:8989'  # Sonarr
+          - 'http://10.0.0.134:2283'  # Immich
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 10.0.0.197:9115
+
+  # StashApp exporter
+  - job_name: 'stashapp'
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['10.0.0.197:9998']
+        labels:
+          instance: 'stashapp'
+          service: 'stashapp'
+
+  # arr suite exporter
+  - job_name: 'arr-suite'
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['10.0.0.197:9997']
+        labels:
+          instance: 'arr-exporter'
+          service: 'arr'
+
+  - job_name: node-windows
+    scrape_interval: 15s
+    static_configs:
+      - targets: [10.0.0.45:9182]
+        labels:
+          instance: windows1
+          type: windows
+
+  - job_name: netlimiter
+    scrape_interval: 5s
+    static_configs:
+      - targets: [10.0.0.45:9119]
+        labels:
+          instance: windows1
+          type: windows

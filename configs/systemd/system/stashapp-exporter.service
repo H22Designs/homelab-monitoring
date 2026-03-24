@@ -1,0 +1,13 @@
+[Unit]
+Description=StashApp Prometheus Exporter
+After=network.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/python3 /root/homelab-monitoring/exporters/stashapp-exporter.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

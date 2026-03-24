@@ -1,0 +1,185 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "docker-containers",
+    "title": "Docker Containers (cAdvisor)",
+    "description": "Per-container metrics from cAdvisor across all Docker hosts",
+    "tags": ["docker", "containers", "cadvisor", "prometheus"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 1,
+    "refresh": "30s",
+    "time": { "from": "now-1h", "to": "now" },
+    "templating": {
+      "list": [
+        {
+          "name": "host",
+          "type": "query",
+          "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+          "query": "label_values(container_cpu_usage_seconds_total, instance)",
+          "refresh": 2,
+          "current": { "text": "All", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        },
+        {
+          "name": "container",
+          "type": "query",
+          "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+          "query": "label_values(container_cpu_usage_seconds_total{instance=~\"$host\"}, name)",
+          "refresh": 2,
+          "current": { "text": "All", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "Container Count by Host",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 8, "x": 0, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "count(container_last_seen{name=~\"$container\",instance=~\"$host\"} > 0) by (instance)", "legendFormat": "{{instance}}" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 2,
+        "title": "Total CPU Usage (All Containers)",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 8, "x": 8, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "sum(rate(container_cpu_usage_seconds_total{name=~\"$container\",instance=~\"$host\",image!=\"\"}[5m])) * 100", "legendFormat": "Total CPU" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "percent", "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } } },
+        "options": { "colorMode": "background", "graphMode": "area", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 3,
+        "title": "Total Memory Usage (All Containers)",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 8, "x": 16, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "sum(container_memory_usage_bytes{name=~\"$container\",instance=~\"$host\",image!=\"\"})", "legendFormat": "Total Memory" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "bytes", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "background", "graphMode": "area", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 4,
+        "title": "Container CPU Usage (Top 15)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "topk(15, rate(container_cpu_usage_seconds_total{name=~\"$container\",instance=~\"$host\",image!=\"\"}[5m]) * 100)", "legendFormat": "{{name}} ({{instance}})" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 5,
+        "title": "Container Memory Usage (Top 15)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "topk(15, container_memory_usage_bytes{name=~\"$container\",instance=~\"$host\",image!=\"\"})", "legendFormat": "{{name}} ({{instance}})" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "bytes", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 6,
+        "title": "Container Network RX (Top 10)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "topk(10, rate(container_network_receive_bytes_total{name=~\"$container\",instance=~\"$host\",interface=\"eth0\"}[5m]))", "legendFormat": "{{name}} ({{instance}})" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "Bps", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 7,
+        "title": "Container Network TX (Top 10)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "topk(10, rate(container_network_transmit_bytes_total{name=~\"$container\",instance=~\"$host\",interface=\"eth0\"}[5m]))", "legendFormat": "{{name}} ({{instance}})" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "Bps", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 8,
+        "title": "Container Disk Read (Top 10)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "topk(10, rate(container_fs_reads_bytes_total{name=~\"$container\",instance=~\"$host\"}[5m]))", "legendFormat": "{{name}} ({{instance}})" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "Bps", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 9,
+        "title": "Container Disk Write (Top 10)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "topk(10, rate(container_fs_writes_bytes_total{name=~\"$container\",instance=~\"$host\"}[5m]))", "legendFormat": "{{name}} ({{instance}})" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "Bps", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 10,
+        "title": "Container Status",
+        "type": "table",
+        "gridPos": { "h": 10, "w": 24, "x": 0, "y": 28 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "CPU", "expr": "rate(container_cpu_usage_seconds_total{name=~\"$container\",instance=~\"$host\",image!=\"\"}[5m]) * 100", "format": "table", "instant": true },
+          { "refId": "MEM", "expr": "container_memory_usage_bytes{name=~\"$container\",instance=~\"$host\",image!=\"\"}", "format": "table", "instant": true },
+          { "refId": "NET_RX", "expr": "rate(container_network_receive_bytes_total{name=~\"$container\",instance=~\"$host\",interface=\"eth0\"}[5m])", "format": "table", "instant": true },
+          { "refId": "NET_TX", "expr": "rate(container_network_transmit_bytes_total{name=~\"$container\",instance=~\"$host\",interface=\"eth0\"}[5m])", "format": "table", "instant": true }
+        ],
+        "transformations": [
+          { "id": "merge", "options": {} },
+          { "id": "organize", "options": { "excludeByName": { "__name__": true, "job": true, "id": true, "image": true, "interface": true }, "renameByName": { "name": "Container", "instance": "Host", "Value #CPU": "CPU %", "Value #MEM": "Memory", "Value #NET_RX": "RX B/s", "Value #NET_TX": "TX B/s" } } }
+        ],
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": [
+            { "matcher": { "id": "byName", "options": "CPU %" }, "properties": [{ "id": "unit", "value": "percent" }, { "id": "decimals", "value": 2 }] },
+            { "matcher": { "id": "byName", "options": "Memory" }, "properties": [{ "id": "unit", "value": "bytes" }] },
+            { "matcher": { "id": "byName", "options": "RX B/s" }, "properties": [{ "id": "unit", "value": "Bps" }] },
+            { "matcher": { "id": "byName", "options": "TX B/s" }, "properties": [{ "id": "unit", "value": "Bps" }] }
+          ]
+        }
+      },
+      {
+        "id": 11,
+        "title": "Container Restarts",
+        "type": "stat",
+        "gridPos": { "h": 6, "w": 24, "x": 0, "y": 38 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "container_start_time_seconds{name=~\"$container\",instance=~\"$host\",image!=\"\"} > 0", "legendFormat": "{{name}} ({{instance}})" }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "dateTimeFromNow", "thresholds": { "steps": [{ "color": "green", "value": null }] } }
+        },
+        "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "limit": 50 } }
+      }
+    ]
+  },
+  "overwrite": true
+}

@@ -1,0 +1,186 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "docker-detail",
+    "title": "Docker Hosts Detail",
+    "description": "Detailed view of Docker hosts and their containers",
+    "tags": ["docker", "detail"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 0,
+    "refresh": "30s",
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "templating": {
+      "list": [
+        {
+          "name": "hostname",
+          "type": "query",
+          "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+          "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"h22bucket\", tag: \"host\")",
+          "refresh": 2,
+          "current": { "text": "All", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        },
+        {
+          "name": "container_name",
+          "type": "query",
+          "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+          "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"docker_container_status\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> keep(columns: [\"name\"])\n  |> distinct(column: \"name\")\n  |> sort(columns: [\"name\"])",
+          "refresh": 2,
+          "current": { "text": "All Containers", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "Docker Host CPU Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"cpu\" and r._field == \"usage_idle\" and r.cpu == \"cpu-total\")\n  |> filter(fn: (r) => r.host_type == \"docker\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ r with _value: 100.0 - r._value, _field: \"CPU Usage %\" }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100 }
+        }
+      },
+      {
+        "id": 2,
+        "title": "Docker Host Memory Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"mem\" and r._field == \"used_percent\")\n  |> filter(fn: (r) => r.host_type == \"docker\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100 }
+        }
+      },
+      {
+        "id": 3,
+        "title": "Docker Host Disk Usage (Root)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"disk\" and r._field == \"used_percent\" and r.path == \"/\")\n  |> filter(fn: (r) => r.host_type == \"docker\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100 }
+        }
+      },
+      {
+        "id": 4,
+        "title": "Running Containers per Host",
+        "type": "stat",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"docker_container_status\" and r._field == \"running\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type == \"docker\")\n  |> last()\n  |> group(columns: [\"host\"])\n  |> sum()"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "short" }
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none"
+        }
+      },
+      {
+        "id": 5,
+        "title": "Container CPU Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"docker_container_cpu\" and r._field == \"usage_total\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type == \"docker\")\n  |> filter(fn: (r) => r.name =~ /${container_name:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ r with _field: \"${r.name} CPU %\" }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100 }
+        }
+      },
+      {
+        "id": 6,
+        "title": "Container Memory Usage",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"docker_container_mem\" and r._field == \"usage\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type == \"docker\")\n  |> filter(fn: (r) => r.name =~ /${container_name:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ r with _value: r._value / (1024*1024), _field: \"${r.name} Memory (MB)\" }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "MB" }
+        }
+      },
+      {
+        "id": 7,
+        "title": "Container Network I/O",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"docker_container_net\" and (r._field == \"rx_bytes\" or r._field == \"tx_bytes\"))\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type == \"docker\")\n  |> filter(fn: (r) => r.name =~ /${container_name:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> derivative(unit: 1s, nonNegative: true)\n  |> map(fn: (r) => ({ r with _field: ifelse(r._field == \"rx_bytes\", \"${r.name} RX\", \"${r.name} TX\") }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "Bps" }
+        }
+      },
+      {
+        "id": 8,
+        "title": "Container Disk I/O",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 32 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"docker_container_blkio\" and (r._field == \"read\" or r._field == \"write\"))\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type == \"docker\")\n  |> filter(fn: (r) => r.name =~ /${container_name:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ r with _field: ifelse(r._field == \"read\", \"${r.name} Read\", \"${r.name} Write\") }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "Bps" }
+        }
+      }
+    ]
+  },
+  "overwrite": true,
+  "inputs": [
+    {
+      "name": "DS_INFLUXDB",
+      "type": "datasource",
+      "pluginId": "influxdb",
+      "pluginName": "InfluxDB"
+    }
+  ]
+}

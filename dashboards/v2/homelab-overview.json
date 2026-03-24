@@ -1,0 +1,227 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "homelab-overview",
+    "title": "Homelab Overview",
+    "description": "Overview of all homelab hosts, services, and alerts",
+    "tags": ["homelab", "overview", "prometheus"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 2,
+    "refresh": "30s",
+    "time": { "from": "now-1h", "to": "now" },
+    "templating": {
+      "list": [
+        {
+          "name": "instance",
+          "type": "query",
+          "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+          "query": "label_values(up{job=\"node\"}, instance)",
+          "refresh": 2,
+          "current": { "text": "All", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "ZFS Pool Health Alert",
+        "type": "stat",
+        "gridPos": { "h": 3, "w": 24, "x": 0, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "count(node_zfs_zpool_state{state!=\"online\"} == 1) or vector(0)", "legendFormat": "Degraded Pools" }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "short",
+            "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] },
+            "mappings": [{ "type": "value", "options": { "0": { "text": "ALL ZFS POOLS HEALTHY", "color": "green" } } }]
+          }
+        },
+        "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 2,
+        "title": "Host Count",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 4, "x": 0, "y": 3 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "count(up{job=\"node\"} == 1)", "legendFormat": "Hosts Up" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 3,
+        "title": "Avg CPU",
+        "type": "gauge",
+        "gridPos": { "h": 4, "w": 5, "x": 4, "y": 3 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "avg(100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\",instance=~\"$instance\"}[5m])) * 100))", "legendFormat": "Avg CPU" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } } },
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 4,
+        "title": "Avg Memory",
+        "type": "gauge",
+        "gridPos": { "h": 4, "w": 5, "x": 9, "y": 3 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "avg((1 - (node_memory_MemAvailable_bytes{instance=~\"$instance\"} / node_memory_MemTotal_bytes{instance=~\"$instance\"})) * 100)", "legendFormat": "Avg Mem" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } } },
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 5,
+        "title": "Avg Disk",
+        "type": "gauge",
+        "gridPos": { "h": 4, "w": 5, "x": 14, "y": 3 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "avg((1 - (node_filesystem_avail_bytes{instance=~\"$instance\",mountpoint=\"/\",fstype!=\"tmpfs\"} / node_filesystem_size_bytes{instance=~\"$instance\",mountpoint=\"/\",fstype!=\"tmpfs\"})) * 100)", "legendFormat": "Avg Disk" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } } },
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 6,
+        "title": "Prometheus Targets",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 5, "x": 19, "y": 3 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "count(up == 1)", "legendFormat": "Targets Up" },
+          { "refId": "B", "expr": "count(up == 0)", "legendFormat": "Targets Down" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 7,
+        "title": "Host Status",
+        "type": "table",
+        "gridPos": { "h": 10, "w": 24, "x": 0, "y": 7 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "CPU", "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\",instance=~\"$instance\"}[5m])) * 100)", "format": "table", "instant": true },
+          { "refId": "MEM", "expr": "(1 - (node_memory_MemAvailable_bytes{instance=~\"$instance\"} / node_memory_MemTotal_bytes{instance=~\"$instance\"})) * 100", "format": "table", "instant": true },
+          { "refId": "DISK", "expr": "(1 - (node_filesystem_avail_bytes{instance=~\"$instance\",mountpoint=\"/\",fstype!=\"tmpfs\"} / node_filesystem_size_bytes{instance=~\"$instance\",mountpoint=\"/\",fstype!=\"tmpfs\"})) * 100", "format": "table", "instant": true },
+          { "refId": "UPTIME", "expr": "(time() - node_boot_time_seconds{instance=~\"$instance\"}) / 86400", "format": "table", "instant": true },
+          { "refId": "LOAD", "expr": "node_load1{instance=~\"$instance\"}", "format": "table", "instant": true }
+        ],
+        "transformations": [
+          { "id": "merge", "options": {} },
+          { "id": "organize", "options": { "excludeByName": { "__name__": true, "job": true, "type": true }, "renameByName": { "instance": "Host", "Value #CPU": "CPU %", "Value #MEM": "Mem %", "Value #DISK": "Disk %", "Value #UPTIME": "Uptime (days)", "Value #LOAD": "Load 1m" } } }
+        ],
+        "fieldConfig": {
+          "defaults": { "decimals": 1 },
+          "overrides": [
+            { "matcher": { "id": "byName", "options": "CPU %" }, "properties": [{ "id": "unit", "value": "percent" }, { "id": "thresholds", "value": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } }, { "id": "custom.cellOptions", "value": { "type": "color-background" } }] },
+            { "matcher": { "id": "byName", "options": "Mem %" }, "properties": [{ "id": "unit", "value": "percent" }, { "id": "thresholds", "value": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } }, { "id": "custom.cellOptions", "value": { "type": "color-background" } }] },
+            { "matcher": { "id": "byName", "options": "Disk %" }, "properties": [{ "id": "unit", "value": "percent" }, { "id": "thresholds", "value": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } }, { "id": "custom.cellOptions", "value": { "type": "color-background" } }] },
+            { "matcher": { "id": "byName", "options": "Uptime (days)" }, "properties": [{ "id": "unit", "value": "d" }] }
+          ]
+        }
+      },
+      {
+        "id": 8,
+        "title": "CPU Usage per Host",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 17 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\",instance=~\"$instance\"}[5m])) * 100)", "legendFormat": "{{instance}}" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 9,
+        "title": "Memory Usage per Host",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 17 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "(1 - (node_memory_MemAvailable_bytes{instance=~\"$instance\"} / node_memory_MemTotal_bytes{instance=~\"$instance\"})) * 100", "legendFormat": "{{instance}}" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 10,
+        "title": "Network I/O per Host",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 25 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "sum by (instance) (rate(node_network_receive_bytes_total{instance=~\"$instance\",device!~\"lo|veth.*|br.*|docker.*\"}[5m]))", "legendFormat": "RX {{instance}}" },
+          { "refId": "B", "expr": "sum by (instance) (rate(node_network_transmit_bytes_total{instance=~\"$instance\",device!~\"lo|veth.*|br.*|docker.*\"}[5m]))", "legendFormat": "TX {{instance}}" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "Bps", "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 11,
+        "title": "System Load per Host",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 25 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "node_load1{instance=~\"$instance\"}", "legendFormat": "{{instance}}" }
+        ],
+        "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" } } }
+      },
+      {
+        "id": 12,
+        "title": "ZFS Pool States",
+        "type": "table",
+        "gridPos": { "h": 6, "w": 12, "x": 0, "y": 33 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "node_zfs_zpool_state == 1", "format": "table", "instant": true }
+        ],
+        "transformations": [
+          { "id": "organize", "options": { "excludeByName": { "__name__": true, "job": true, "type": true }, "renameByName": { "instance": "Host", "zpool": "Pool", "state": "State", "Value": "Active" } } }
+        ],
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": [
+            { "matcher": { "id": "byName", "options": "State" }, "properties": [{ "id": "custom.cellOptions", "value": { "type": "color-background" } }, { "id": "mappings", "value": [{ "type": "value", "options": { "online": { "color": "green" }, "degraded": { "color": "orange" }, "faulted": { "color": "red" } } }] }] }
+          ]
+        }
+      },
+      {
+        "id": 13,
+        "title": "Exporter Status",
+        "type": "stat",
+        "gridPos": { "h": 6, "w": 12, "x": 12, "y": 33 },
+        "datasource": { "type": "prometheus", "uid": "ffgz859i2lji8e" },
+        "targets": [
+          { "refId": "A", "expr": "up", "legendFormat": "{{instance}} ({{job}})" }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] } },
+          "overrides": []
+        },
+        "options": { "colorMode": "background", "graphMode": "none", "textMode": "auto", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 14,
+        "title": "Quick Links",
+        "type": "text",
+        "gridPos": { "h": 6, "w": 24, "x": 0, "y": 39 },
+        "options": {
+          "mode": "markdown",
+          "content": "### Dashboards\n[TrueNAS](/d/truenas-detail) | [ZFS Deep Dive](/d/zfs-deep-dive) | [Docker Containers](/d/docker-containers) | [Cisco Switch](/d/cisco-switch)\n\n### Host IPs\n| Host | IP | Type |\n|------|----|------|\n| truenas | 10.0.0.204 | TrueNAS |\n| docker1 | 10.0.0.197 | Docker |\n| casaos2 | 10.0.0.194 | Docker |\n| casaos | 10.0.0.134 | Linux |\n| pvehpe | 10.0.0.223 | Proxmox |\n| pve224 | 10.0.0.224 | Proxmox |\n| cisco | 10.0.0.2 | Switch |"
+        }
+      }
+    ]
+  },
+  "overwrite": true
+}

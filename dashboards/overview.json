@@ -1,0 +1,331 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "homelab-overview",
+    "title": "Homelab Overview",
+    "description": "Overview of all homelab hosts and services",
+    "tags": ["homelab", "overview"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 0,
+    "refresh": "30s",
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "templating": {
+      "list": [
+        {
+          "name": "hostname",
+          "type": "query",
+          "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+          "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"h22bucket\", tag: \"host\")",
+          "refresh": 2,
+          "current": { "text": "All", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        },
+        {
+          "name": "host_type",
+          "type": "query",
+          "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+          "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"h22bucket\", tag: \"host_type\")",
+          "refresh": 2,
+          "current": { "text": "All", "value": "$__all" },
+          "includeAll": true,
+          "multi": true,
+          "allValue": ".*"
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "title": "Host Count by Type",
+        "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"system\" and r._field == \"uptime\")\n  |> group(columns: [\"host_type\"])\n  |> distinct(column: \"host\")\n  |> count()\n  |> group()\n  |> sum()"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "thresholds": { "steps": [{ "color": "green", "value": null }] },
+            "unit": "short"
+          }
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none",
+          "textMode": "auto",
+          "reduceOptions": { "calcs": ["lastNotNull"] }
+        }
+      },
+      {
+        "id": 2,
+        "title": "Total CPU Usage (All Hosts)",
+        "type": "gauge",
+        "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"cpu\" and r._field == \"usage_idle\" and r.cpu == \"cpu-total\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> last()\n  |> map(fn: (r) => ({ r with _value: 100.0 - r._value }))\n  |> mean()"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                { "color": "green", "value": null },
+                { "color": "yellow", "value": 70 },
+                { "color": "red", "value": 90 }
+              ]
+            }
+          }
+        },
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 3,
+        "title": "Avg Memory Usage (All Hosts)",
+        "type": "gauge",
+        "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"mem\" and r._field == \"used_percent\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> last()\n  |> mean()"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                { "color": "green", "value": null },
+                { "color": "yellow", "value": 70 },
+                { "color": "red", "value": 90 }
+              ]
+            }
+          }
+        },
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 4,
+        "title": "Avg Disk Usage (All Hosts)",
+        "type": "gauge",
+        "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"disk\" and r._field == \"used_percent\" and r.path == \"/\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> last()\n  |> mean()"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "steps": [
+                { "color": "green", "value": null },
+                { "color": "yellow", "value": 70 },
+                { "color": "red", "value": 90 }
+              ]
+            }
+          }
+        },
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 5,
+        "title": "Host Status",
+        "type": "table",
+        "gridPos": { "h": 8, "w": 24, "x": 0, "y": 4 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "CPU",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"cpu\" and r._field == \"usage_idle\" and r.cpu == \"cpu-total\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> last()\n  |> map(fn: (r) => ({ r with _value: 100.0 - r._value, _field: \"CPU %\" }))\n  |> keep(columns: [\"host\", \"host_type\", \"_field\", \"_value\"])"
+          },
+          {
+            "refId": "MEM",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"mem\" and r._field == \"used_percent\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> last()\n  |> rename(columns: {_field: \"_field\"})\n  |> map(fn: (r) => ({ r with _field: \"Mem %\" }))\n  |> keep(columns: [\"host\", \"host_type\", \"_field\", \"_value\"])"
+          },
+          {
+            "refId": "DISK",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"disk\" and r._field == \"used_percent\" and r.path == \"/\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> last()\n  |> map(fn: (r) => ({ r with _field: \"Disk %\" }))\n  |> keep(columns: [\"host\", \"host_type\", \"_field\", \"_value\"])"
+          },
+          {
+            "refId": "UPTIME",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"system\" and r._field == \"uptime\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> last()\n  |> map(fn: (r) => ({ r with _value: float(v: r._value) / 86400.0, _field: \"Uptime (days)\" }))\n  |> keep(columns: [\"host\", \"host_type\", \"_field\", \"_value\"])"
+          }
+        ],
+        "transformations": [
+          { "id": "merge", "options": {} },
+          {
+            "id": "seriesToColumns",
+            "options": { "byField": "host" }
+          }
+        ],
+        "fieldConfig": {
+          "overrides": [
+            {
+              "matcher": { "id": "byName", "options": "CPU %" },
+              "properties": [
+                { "id": "unit", "value": "percent" },
+                { "id": "thresholds", "value": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } },
+                { "id": "custom.cellOptions", "value": { "type": "color-background" } }
+              ]
+            },
+            {
+              "matcher": { "id": "byName", "options": "Mem %" },
+              "properties": [
+                { "id": "unit", "value": "percent" },
+                { "id": "thresholds", "value": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } },
+                { "id": "custom.cellOptions", "value": { "type": "color-background" } }
+              ]
+            },
+            {
+              "matcher": { "id": "byName", "options": "Disk %" },
+              "properties": [
+                { "id": "unit", "value": "percent" },
+                { "id": "thresholds", "value": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } },
+                { "id": "custom.cellOptions", "value": { "type": "color-background" } }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": 6,
+        "title": "CPU Usage per Host",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"cpu\" and r._field == \"usage_idle\" and r.cpu == \"cpu-total\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({ r with _value: 100.0 - r._value, _field: \"CPU %\" }))"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100 }
+        }
+      },
+      {
+        "id": 7,
+        "title": "Memory Usage per Host",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"mem\" and r._field == \"used_percent\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100 }
+        }
+      },
+      {
+        "id": 8,
+        "title": "Disk Usage per Host (Root)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"disk\" and r._field == \"used_percent\" and r.path == \"/\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "percent", "min": 0, "max": 100 }
+        }
+      },
+      {
+        "id": 9,
+        "title": "Network In/Out per Host",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"net\" and (r._field == \"bytes_recv\" or r._field == \"bytes_sent\"))\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> derivative(unit: 1s, nonNegative: true)"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "Bps" }
+        }
+      },
+      {
+        "id": 10,
+        "title": "System Load (1m avg)",
+        "type": "timeseries",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 28 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"system\" and r._field == \"load1\")\n  |> filter(fn: (r) => r.host =~ /${hostname:regex}/)\n  |> filter(fn: (r) => r.host_type =~ /${host_type:regex}/)\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)"
+          }
+        ],
+        "fieldConfig": { "defaults": {} }
+      },
+      {
+        "id": 11,
+        "title": "Docker Containers (Running)",
+        "type": "stat",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 28 },
+        "datasource": { "type": "influxdb", "uid": "${DS_INFLUXDB}" },
+        "targets": [
+          {
+            "refId": "A",
+            "query": "from(bucket: \"h22bucket\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"docker_container_status\" and r._field == \"running\")\n  |> last()\n  |> group(columns: [\"host\"])\n  |> sum()"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": { "unit": "short" }
+        },
+        "options": {
+          "colorMode": "background",
+          "graphMode": "none"
+        }
+      },
+      {
+        "id": 12,
+        "title": "Quick Links",
+        "type": "text",
+        "gridPos": { "h": 4, "w": 24, "x": 0, "y": 36 },
+        "options": {
+          "mode": "markdown",
+          "content": "### Detail Dashboards\n[Proxmox](/d/proxmox-detail) | [Docker](/d/docker-detail) | [TrueNAS](/d/truenas-detail) | [Network](/d/network-detail) | [Windows](/d/windows-detail)\n\n### Host IPs\n| Host | IP | Type |\n|------|----|------|\n| pvehpe | 10.0.0.223 | Proxmox |\n| pve224 | 10.0.0.224 | Proxmox |\n| docker1 | 10.0.0.197 | Docker |\n| casaos2/docker2 | 10.0.0.194 | Docker |\n| truenas | 10.0.0.204 | TrueNAS |\n| windows1 | 10.0.0.45 | Windows |\n| cisco | 10.0.0.2 | Switch |\n| canon printer | 10.0.0.251 | Printer |\n| homeassistant | 10.0.0.180 | Home Assistant |"
+        }
+      }
+    ]
+  },
+  "overwrite": true,
+  "inputs": [
+    {
+      "name": "DS_INFLUXDB",
+      "type": "datasource",
+      "pluginId": "influxdb",
+      "pluginName": "InfluxDB"
+    }
+  ]
+}
